@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Clock & Map | 全球时钟与地图</title>
+
+    <!-- 字体和图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet 地图库 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* ========== 基础样式 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #7c3aed;
+            --light-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius: 12px;
+            --map-height: 600px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f4ff 0%, #f8fafc 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* ========== 头部样式 ========== */
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-top: 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 30px;
+            line-height: 1.6;
+        }
+
+        .language-selector {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .lang-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .lang-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        /* ========== 使用说明样式 ========== */
+        .api-info {
+            background-color: #e8f4fd;
+            border: 1px solid #b6d4fe;
+            border-radius: var(--radius);
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            color: #084298;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .api-info h3 {
+            color: #084298;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* ========== 视图切换样式 ========== */
+        .view-mode-selector {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            justify-content: center;
+        }
+
+        .view-mode-btn {
+            padding: 12px 24px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .view-mode-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .view-mode-btn:hover:not(.active) {
+            background-color: var(--light-bg);
+        }
+
+        /* ========== 列表模式样式 ========== */
+        .list-mode-container {
+            display: block;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-label {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 30px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            border-radius: 34px;
+            transition: .4s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            border-radius: 50%;
+            transition: .4s;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: var(--primary-color);
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(30px);
+        }
+
+        .time-mode-selector {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .time-mode-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .time-mode-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .time-mode-btn:hover:not(.active) {
+            background-color: var(--light-bg);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background-color: var(--light-bg);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        .city-manager {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        #cityInput {
+            padding: 12px 20px;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius);
+            font-size: 1rem;
+            width: 300px;
+            max-width: 100%;
+            transition: all 0.3s;
+        }
+
+        #cityInput:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .cities-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .city-card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 25px;
+            box-shadow: var(--shadow);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .city-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .city-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .city-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .timezone {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+
+        .city-controls {
+            display: flex;
+            gap: 5px;
+        }
+
+        .city-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            cursor: pointer;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
+
+        .city-btn:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+            color: var(--primary-color);
+        }
+
+        .delete-city {
+            color: var(--danger-color);
+        }
+
+        .delete-city:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        /* 数字时钟样式 */
+        .digital-clock {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .weather-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .weather-icon {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .weather-details {
+            flex-grow: 1;
+        }
+
+        .weather-condition {
+            font-size: 1rem;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+        }
+
+        .temperature {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .weather-extras {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        /* ========== 地图模式样式 ========== */
+        .map-mode-container {
+            display: none;
+            position: relative;
+            width: 100%;
+            height: auto;
+        }
+
+        .map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .map-header h3 {
+            font-size: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .map-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .map-control-btn {
+            padding: 10px 18px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .map-control-btn:hover {
+            background-color: var(--light-bg);
+        }
+
+        /* 关键：地图容器样式 */
+        #worldMap {
+            height: var(--map-height);
+            width: 100%;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            background-color: #e6f2ff !important;
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        /* 确保地图容器在显示时有正确的高度 */
+        .map-mode-container[style*="display: block"] #worldMap,
+        .map-mode-container:not([style*="display: none"]) #worldMap {
+            height: 600px !important;
+            min-height: 400px !important;
+            display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+
+        /* Leaflet容器 */
+        .leaflet-container {
+            height: 100% !important;
+            width: 100% !important;
+            font: inherit !important;
+            background-color: #e6f2ff !important;
+        }
+
+        /* 确保地图容器在切换时正确显示 */
+        .map-mode-container {
+            transition: opacity 0.3s ease;
+        }
+
+        /* 自定义图标样式 */
+        .custom-div-icon {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .custom-div-icon div {
+            transition: all 0.3s ease;
+        }
+
+        .custom-div-icon div:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(0,0,0,0.3) !important;
+        }
+
+        /* 地图图例 */
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            z-index: 1000;
+            font-size: 0.8rem;
+            max-width: 180px;
+            backdrop-filter: blur(5px);
+        }
+
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+
+        /* ========== 页脚样式 ========== */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 20px;
+        }
+
+        .refresh-info {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+
+        /* 加载动画 */
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 2s linear infinite;
+        }
+
+        /* ========== 响应式设计 ========== */
+        @media (max-width: 768px) {
+            .cities-container {
+                grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            }
+
+            .city-manager {
+                flex-direction: column;
+            }
+
+            #cityInput {
+                width: 100%;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .map-controls {
+                width: 100%;
+                justify-content: center;
+            }
+
+            #worldMap {
+                height: 450px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .city-card {
+                padding: 20px;
+            }
+
+            .view-mode-selector {
+                flex-direction: column;
+            }
+
+            .view-mode-btn {
+                justify-content: center;
+            }
+
+            #worldMap {
+                height: 350px;
+            }
+
+            .digital-clock {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1><i class="fas fa-globe-americas"></i> <span id="appTitle">全球时钟与地图</span></h1>
+            <p class="subtitle" id="appSubtitle">实时显示全球主要城市的本地时间、天气和地理位置</p>
+        </div>
+        <div class="language-selector">
+            <button class="lang-btn active" data-lang="zh">中文</button>
+            <button class="lang-btn" data-lang="en">English</button>
+        </div>
+    </header>
+
+    <div class="api-info">
+        <h3><i class="fas fa-info-circle"></i> <span id="apiInfoTitle">使用说明</span></h3>
+        <p id="apiInfoText">• 使用英文城市名添加城市（如：Shanghai、London）</p>
+        <p id="apiInfoLimit">• API限制：每小时60次调用，请勿频繁刷新</p>
+        <p id="apiInfoRefresh">• 天气数据每15分钟自动刷新 | 地图可缩放拖拽查看</p>
+    </div>
+
+    <!-- 视图模式切换 -->
+    <div class="view-mode-selector">
+        <button class="view-mode-btn active" data-mode="list">
+            <i class="fas fa-list"></i>
+            <span id="listModeText">列表视图</span>
+        </button>
+        <button class="view-mode-btn" data-mode="map">
+            <i class="fas fa-map"></i>
+            <span id="mapModeText">地图视图</span>
+        </button>
+    </div>
+
+    <!-- 列表模式 -->
+    <div class="list-mode-container" id="listModeContainer">
+        <div class="controls">
+            <div class="control-group">
+                <span class="control-label" id="timeFormatLabel">24小时制</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="timeFormatToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+                <span class="control-label" id="timeFormatLabel2">12小时制</span>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label" id="tempUnitLabel">℃ 摄氏度</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="tempUnitToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+                <span class="control-label" id="tempUnitLabel2">℉ 华氏度</span>
+            </div>
+
+            <div class="time-mode-selector">
+                <button class="time-mode-btn active" data-mode="digital">
+                    <i class="fas fa-clock"></i>
+                    <span id="digitalModeText">数字时钟</span>
+                </button>
+            </div>
+
+            <button class="btn btn-secondary" id="refreshWeatherBtn">
+                <i class="fas fa-sync-alt"></i> <span id="refreshText">刷新天气</span>
+            </button>
+        </div>
+
+        <div class="city-manager">
+            <input type="text" id="cityInput" placeholder="输入英文城市名 (如: Shanghai, London)">
+            <button class="btn btn-primary" id="addCityBtn">
+                <i class="fas fa-plus"></i> <span id="addCityText">添加城市</span>
+            </button>
+            <button class="btn btn-secondary" id="resetCitiesBtn">
+                <i class="fas fa-redo"></i> <span id="resetText">重置城市</span>
+            </button>
+        </div>
+
+        <div class="cities-container" id="citiesContainer">
+            <!-- 城市卡片将通过JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <!-- 地图模式 -->
+    <div class="map-mode-container" id="mapModeContainer">
+        <div class="map-header">
+            <h3><i class="fas fa-map-marked-alt"></i> <span id="mapTitle">世界时钟地图</span></h3>
+            <div class="map-controls">
+                <button class="map-control-btn" id="resetMapViewBtn">
+                    <i class="fas fa-globe-americas"></i> <span id="resetViewText">重置视图</span>
+                </button>
+                <button class="map-control-btn" id="toggleMarkersBtn">
+                    <i class="fas fa-map-marker-alt"></i> <span id="toggleMarkersText">显示标记</span>
+                </button>
+                <button class="map-control-btn" id="reloadMapBtn">
+                    <i class="fas fa-sync-alt"></i> <span id="reloadMapText">重载地图</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 关键：地图容器 -->
+        <div id="worldMap"></div>
+
+        <div class="map-legend">
+            <div class="legend-title"><i class="fas fa-key"></i> 图例</div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #2563eb;"></div>
+                <span>城市标记</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p id="updateTimeText">数据更新时间: <span id="lastUpdateTime">--:--:--</span></p>
+        <div class="refresh-info">
+            <i class="fas fa-clock"></i>
+            <span id="refreshInfoText">时间每秒更新 | 天气每15分钟自动刷新 | 地图数据来自国内地图服务</span>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript库 -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // ==================== 配置 ====================
+    const OPENWEATHER_API_KEY = 'xxxxxx';
+    const OPENWEATHER_BASE_URL = 'https://api.openweathermap.org/data/2.5/weather';
+    const OPENWEATHER_ICON_URL = 'https://openweathermap.org/img/wn/';
+
+    // ==================== 世界大城市数据库（包含坐标） ====================
+    const WORLD_CITIES_DATABASE = {
+    // 亚洲
+    "beijing": { name: "Beijing", displayNames: { zh: "北京", en: "Beijing" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [39.9042, 116.4074] },
+    "shanghai": { name: "Shanghai", displayNames: { zh: "上海", en: "Shanghai" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [31.2304, 121.4737] },
+    "guangzhou": { name: "Guangzhou", displayNames: { zh: "广州", en: "Guangzhou" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [23.1291, 113.2644] },
+    "shenzhen": { name: "Shenzhen", displayNames: { zh: "深圳", en: "Shenzhen" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [22.5431, 114.0579] },
+    "hong kong": { name: "Hong Kong", displayNames: { zh: "香港", en: "Hong Kong" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [22.3193, 114.1694] },
+    "macau": { name: "Macau", displayNames: { zh: "澳门", en: "Macau" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [22.1667, 113.55] },
+    "tianjin": { name: "Tianjin", displayNames: { zh: "天津", en: "Tianjin" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [39.3434, 117.3616] },
+    "chongqing": { name: "Chongqing", displayNames: { zh: "重庆", en: "Chongqing" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [29.563, 106.5516] },
+    "wuhan": { name: "Wuhan", displayNames: { zh: "武汉", en: "Wuhan" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [30.5928, 114.3052] },
+    "chengdu": { name: "Chengdu", displayNames: { zh: "成都", en: "Chengdu" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [30.5728, 104.0668] },
+    "hangzhou": { name: "Hangzhou", displayNames: { zh: "杭州", en: "Hangzhou" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [30.2741, 120.1551] },
+    "nanjing": { name: "Nanjing", displayNames: { zh: "南京", en: "Nanjing" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [32.0603, 118.7969] },
+    "xi'an": { name: "Xi'an", displayNames: { zh: "西安", en: "Xi'an" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [34.3416, 108.9398] },
+    "shenyang": { name: "Shenyang", displayNames: { zh: "沈阳", en: "Shenyang" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [41.8057, 123.4315] },
+    "dalian": { name: "Dalian", displayNames: { zh: "大连", en: "Dalian" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [38.914, 121.6147] },
+    "qingdao": { name: "Qingdao", displayNames: { zh: "青岛", en: "Qingdao" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [36.0671, 120.3826] },
+    "xiamen": { name: "Xiamen", displayNames: { zh: "厦门", en: "Xiamen" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [24.4798, 118.0894] },
+    "zhengzhou": { name: "Zhengzhou", displayNames: { zh: "郑州", en: "Zhengzhou" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [34.7466, 113.6253] },
+    "changsha": { name: "Changsha", displayNames: { zh: "长沙", en: "Changsha" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [28.2282, 112.9389] },
+    "nanchang": { name: "Nanchang", displayNames: { zh: "南昌", en: "Nanchang" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [28.684, 115.8571] },
+    "taipei": { name: "Taipei", displayNames: { zh: "台北", en: "Taipei" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [25.033, 121.5654] },
+    "kaohsiung": { name: "Kaohsiung", displayNames: { zh: "高雄", en: "Kaohsiung" }, timezone: 8, country: { zh: "中国", en: "China" }, coordinates: [22.6201, 120.3014] },
+    "tokyo": { name: "Tokyo", displayNames: { zh: "东京", en: "Tokyo" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [35.6762, 139.6503] },
+    "osaka": { name: "Osaka", displayNames: { zh: "大阪", en: "Osaka" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [34.6937, 135.5023] },
+    "kyoto": { name: "Kyoto", displayNames: { zh: "京都", en: "Kyoto" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [35.0116, 135.7681] },
+    "yokohama": { name: "Yokohama", displayNames: { zh: "横滨", en: "Yokohama" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [35.4437, 139.638] },
+    "nagoya": { name: "Nagoya", displayNames: { zh: "名古屋", en: "Nagoya" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [35.1814, 136.9064] },
+    "sapporo": { name: "Sapporo", displayNames: { zh: "札幌", en: "Sapporo" }, timezone: 9, country: { zh: "日本", en: "Japan" }, coordinates: [43.0618, 141.3545] },
+    "seoul": { name: "Seoul", displayNames: { zh: "首尔", en: "Seoul" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [37.5665, 126.978] },
+    "busan": { name: "Busan", displayNames: { zh: "釜山", en: "Busan" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [35.1796, 129.0756] },
+    "incheon": { name: "Incheon", displayNames: { zh: "仁川", en: "Incheon" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [37.4563, 126.7052] },
+    "daegu": { name: "Daegu", displayNames: { zh: "大邱", en: "Daegu" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [35.8714, 128.6014] },
+    "daejeon": { name: "Daejeon", displayNames: { zh: "大田", en: "Daejeon" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [36.3504, 127.3845] },
+    "ulsan": { name: "Ulsan", displayNames: { zh: "蔚山", en: "Ulsan" }, timezone: 9, country: { zh: "韩国", en: "South Korea" }, coordinates: [35.5384, 129.3114] },
+    "pyongyang": { name: "Pyongyang", displayNames: { zh: "平壤", en: "Pyongyang" }, timezone: 9, country: { zh: "朝鲜", en: "North Korea" }, coordinates: [39.0392, 125.7625] },
+    "mumbai": { name: "Mumbai", displayNames: { zh: "孟买", en: "Mumbai" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [19.076, 72.8777] },
+    "delhi": { name: "Delhi", displayNames: { zh: "德里", en: "Delhi" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [28.6139, 77.209] },
+    "bangalore": { name: "Bangalore", displayNames: { zh: "班加罗尔", en: "Bangalore" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [12.9716, 77.5946] },
+    "chennai": { name: "Chennai", displayNames: { zh: "金奈", en: "Chennai" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [13.0827, 80.2707] },
+    "kolkata": { name: "Kolkata", displayNames: { zh: "加尔各答", en: "Kolkata" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [22.5726, 88.3639] },
+    "hyderabad": { name: "Hyderabad", displayNames: { zh: "海得拉巴", en: "Hyderabad" }, timezone: 5.5, country: { zh: "印度", en: "India" }, coordinates: [17.385, 78.4867] },
+    "singapore": { name: "Singapore", displayNames: { zh: "新加坡", en: "Singapore" }, timezone: 8, country: { zh: "新加坡", en: "Singapore" }, coordinates: [1.3521, 103.8198] },
+    "bangkok": { name: "Bangkok", displayNames: { zh: "曼谷", en: "Bangkok" }, timezone: 7, country: { zh: "泰国", en: "Thailand" }, coordinates: [13.7563, 100.5018] },
+    "jakarta": { name: "Jakarta", displayNames: { zh: "雅加达", en: "Jakarta" }, timezone: 7, country: { zh: "印度尼西亚", en: "Indonesia" }, coordinates: [-6.2088, 106.8456] },
+    "manila": { name: "Manila", displayNames: { zh: "马尼拉", en: "Manila" }, timezone: 8, country: { zh: "菲律宾", en: "Philippines" }, coordinates: [14.5995, 120.9842] },
+    "kuala lumpur": { name: "Kuala Lumpur", displayNames: { zh: "吉隆坡", en: "Kuala Lumpur" }, timezone: 8, country: { zh: "马来西亚", en: "Malaysia" }, coordinates: [3.139, 101.6869] },
+    "ho chi minh city": { name: "Ho Chi Minh City", displayNames: { zh: "胡志明市", en: "Ho Chi Minh City" }, timezone: 7, country: { zh: "越南", en: "Vietnam" }, coordinates: [10.8231, 106.6297] },
+    "hanoi": { name: "Hanoi", displayNames: { zh: "河内", en: "Hanoi" }, timezone: 7, country: { zh: "越南", en: "Vietnam" }, coordinates: [21.0278, 105.8342] },
+    "yangon": { name: "Yangon", displayNames: { zh: "仰光", en: "Yangon" }, timezone: 6.5, country: { zh: "缅甸", en: "Myanmar" }, coordinates: [16.8409, 96.1735] },
+    "phnom penh": { name: "Phnom Penh", displayNames: { zh: "金边", en: "Phnom Penh" }, timezone: 7, country: { zh: "柬埔寨", en: "Cambodia" }, coordinates: [11.5564, 104.9282] },
+    "vientiane": { name: "Vientiane", displayNames: { zh: "万象", en: "Vientiane" }, timezone: 7, country: { zh: "老挝", en: "Laos" }, coordinates: [17.9757, 102.6331] },
+    "ulaanbaatar": { name: "Ulaanbaatar", displayNames: { zh: "乌兰巴托", en: "Ulaanbaatar" }, timezone: 8, country: { zh: "蒙古", en: "Mongolia" }, coordinates: [47.8864, 106.9057] },
+    "dhaka": { name: "Dhaka", displayNames: { zh: "达卡", en: "Dhaka" }, timezone: 6, country: { zh: "孟加拉国", en: "Bangladesh" }, coordinates: [23.8103, 90.4125] },
+    "islamabad": { name: "Islamabad", displayNames: { zh: "伊斯兰堡", en: "Islamabad" }, timezone: 5, country: { zh: "巴基斯坦", en: "Pakistan" }, coordinates: [33.6844, 73.0479] },
+    "karachi": { name: "Karachi", displayNames: { zh: "卡拉奇", en: "Karachi" }, timezone: 5, country: { zh: "巴基斯坦", en: "Pakistan" }, coordinates: [24.8607, 67.0011] },
+    "colombo": { name: "Colombo", displayNames: { zh: "科伦坡", en: "Colombo" }, timezone: 5.5, country: { zh: "斯里兰卡", en: "Sri Lanka" }, coordinates: [6.9271, 79.8612] },
+    "kathmandu": { name: "Kathmandu", displayNames: { zh: "加德满都", en: "Kathmandu" }, timezone: 5.75, country: { zh: "尼泊尔", en: "Nepal" }, coordinates: [27.7172, 85.324] },
+    "tehran": { name: "Tehran", displayNames: { zh: "德黑兰", en: "Tehran" }, timezone: 3.5, country: { zh: "伊朗", en: "Iran" }, coordinates: [35.6892, 51.389] },
+    "baghdad": { name: "Baghdad", displayNames: { zh: "巴格达", en: "Baghdad" }, timezone: 3, country: { zh: "伊拉克", en: "Iraq" }, coordinates: [33.3152, 44.3661] },
+    "riyadh": { name: "Riyadh", displayNames: { zh: "利雅得", en: "Riyadh" }, timezone: 3, country: { zh: "沙特阿拉伯", en: "Saudi Arabia" }, coordinates: [24.7136, 46.6753] },
+    "jeddah": { name: "Jeddah", displayNames: { zh: "吉达", en: "Jeddah" }, timezone: 3, country: { zh: "沙特阿拉伯", en: "Saudi Arabia" }, coordinates: [21.4858, 39.1925] },
+    "dubai": { name: "Dubai", displayNames: { zh: "迪拜", en: "Dubai" }, timezone: 4, country: { zh: "阿联酋", en: "UAE" }, coordinates: [25.2048, 55.2708] },
+    "abu dhabi": { name: "Abu Dhabi", displayNames: { zh: "阿布扎比", en: "Abu Dhabi" }, timezone: 4, country: { zh: "阿联酋", en: "UAE" }, coordinates: [24.4539, 54.3773] },
+    "doha": { name: "Doha", displayNames: { zh: "多哈", en: "Doha" }, timezone: 3, country: { zh: "卡塔尔", en: "Qatar" }, coordinates: [25.2854, 51.531] },
+    "muscat": { name: "Muscat", displayNames: { zh: "马斯喀特", en: "Muscat" }, timezone: 4, country: { zh: "阿曼", en: "Oman" }, coordinates: [23.588, 58.3829] },
+    "kuwait city": { name: "Kuwait City", displayNames: { zh: "科威特城", en: "Kuwait City" }, timezone: 3, country: { zh: "科威特", en: "Kuwait" }, coordinates: [29.3759, 47.9774] },
+    "amman": { name: "Amman", displayNames: { zh: "安曼", en: "Amman" }, timezone: 3, country: { zh: "约旦", en: "Jordan" }, coordinates: [31.9454, 35.9284] },
+    "beirut": { name: "Beirut", displayNames: { zh: "贝鲁特", en: "Beirut" }, timezone: 2, country: { zh: "黎巴嫩", en: "Lebanon" }, coordinates: [33.8938, 35.5018] },
+    "damascus": { name: "Damascus", displayNames: { zh: "大马士革", en: "Damascus" }, timezone: 2, country: { zh: "叙利亚", en: "Syria" }, coordinates: [33.5138, 36.2765] },
+    "ankara": { name: "Ankara", displayNames: { zh: "安卡拉", en: "Ankara" }, timezone: 3, country: { zh: "土耳其", en: "Turkey" }, coordinates: [39.9334, 32.8597] },
+    "istanbul": { name: "Istanbul", displayNames: { zh: "伊斯坦布尔", en: "Istanbul" }, timezone: 3, country: { zh: "土耳其", en: "Turkey" }, coordinates: [41.0082, 28.9784] },
+
+    // 欧洲
+    "london": { name: "London", displayNames: { zh: "伦敦", en: "London" }, timezone: 0, country: { zh: "英国", en: "UK" }, coordinates: [51.5074, -0.1278] },
+    "paris": { name: "Paris", displayNames: { zh: "巴黎", en: "Paris" }, timezone: 1, country: { zh: "法国", en: "France" }, coordinates: [48.8566, 2.3522] },
+    "berlin": { name: "Berlin", displayNames: { zh: "柏林", en: "Berlin" }, timezone: 1, country: { zh: "德国", en: "Germany" }, coordinates: [52.52, 13.405] },
+    "rome": { name: "Rome", displayNames: { zh: "罗马", en: "Rome" }, timezone: 1, country: { zh: "意大利", en: "Italy" }, coordinates: [41.9028, 12.4964] },
+    "madrid": { name: "Madrid", displayNames: { zh: "马德里", en: "Madrid" }, timezone: 1, country: { zh: "西班牙", en: "Spain" }, coordinates: [40.4168, -3.7038] },
+    "barcelona": { name: "Barcelona", displayNames: { zh: "巴塞罗那", en: "Barcelona" }, timezone: 1, country: { zh: "西班牙", en: "Spain" }, coordinates: [41.3851, 2.1734] },
+    "amsterdam": { name: "Amsterdam", displayNames: { zh: "阿姆斯特丹", en: "Amsterdam" }, timezone: 1, country: { zh: "荷兰", en: "Netherlands" }, coordinates: [52.3676, 4.9041] },
+    "brussels": { name: "Brussels", displayNames: { zh: "布鲁塞尔", en: "Brussels" }, timezone: 1, country: { zh: "比利时", en: "Belgium" }, coordinates: [50.8503, 4.3517] },
+    "vienna": { name: "Vienna", displayNames: { zh: "维也纳", en: "Vienna" }, timezone: 1, country: { zh: "奥地利", en: "Austria" }, coordinates: [48.2082, 16.3738] },
+    "prague": { name: "Prague", displayNames: { zh: "布拉格", en: "Prague" }, timezone: 1, country: { zh: "捷克", en: "Czech Republic" }, coordinates: [50.0755, 14.4378] },
+    "warsaw": { name: "Warsaw", displayNames: { zh: "华沙", en: "Warsaw" }, timezone: 1, country: { zh: "波兰", en: "Poland" }, coordinates: [52.2297, 21.0122] },
+    "budapest": { name: "Budapest", displayNames: { zh: "布达佩斯", en: "Budapest" }, timezone: 1, country: { zh: "匈牙利", en: "Hungary" }, coordinates: [47.4979, 19.0402] },
+    "athens": { name: "Athens", displayNames: { zh: "雅典", en: "Athens" }, timezone: 2, country: { zh: "希腊", en: "Greece" }, coordinates: [37.9838, 23.7275] },
+    "lisbon": { name: "Lisbon", displayNames: { zh: "里斯本", en: "Lisbon" }, timezone: 0, country: { zh: "葡萄牙", en: "Portugal" }, coordinates: [38.7223, -9.1393] },
+    "dublin": { name: "Dublin", displayNames: { zh: "都柏林", en: "Dublin" }, timezone: 0, country: { zh: "爱尔兰", en: "Ireland" }, coordinates: [53.3498, -6.2603] },
+    "stockholm": { name: "Stockholm", displayNames: { zh: "斯德哥尔摩", en: "Stockholm" }, timezone: 1, country: { zh: "瑞典", en: "Sweden" }, coordinates: [59.3293, 18.0686] },
+    "oslo": { name: "Oslo", displayNames: { zh: "奥斯陆", en: "Oslo" }, timezone: 1, country: { zh: "挪威", en: "Norway" }, coordinates: [59.9139, 10.7522] },
+    "helsinki": { name: "Helsinki", displayNames: { zh: "赫尔辛基", en: "Helsinki" }, timezone: 2, country: { zh: "芬兰", en: "Finland" }, coordinates: [60.1699, 24.9384] },
+    "copenhagen": { name: "Copenhagen", displayNames: { zh: "哥本哈根", en: "Copenhagen" }, timezone: 1, country: { zh: "丹麦", en: "Denmark" }, coordinates: [55.6761, 12.5683] },
+    "moscow": { name: "Moscow", displayNames: { zh: "莫斯科", en: "Moscow" }, timezone: 3, country: { zh: "俄罗斯", en: "Russia" }, coordinates: [55.7558, 37.6173] },
+    "saint petersburg": { name: "Saint Petersburg", displayNames: { zh: "圣彼得堡", en: "Saint Petersburg" }, timezone: 3, country: { zh: "俄罗斯", en: "Russia" }, coordinates: [59.9343, 30.3351] },
+    "kyiv": { name: "Kyiv", displayNames: { zh: "基辅", en: "Kyiv" }, timezone: 2, country: { zh: "乌克兰", en: "Ukraine" }, coordinates: [50.4501, 30.5234] },
+    "minsk": { name: "Minsk", displayNames: { zh: "明斯克", en: "Minsk" }, timezone: 3, country: { zh: "白俄罗斯", en: "Belarus" }, coordinates: [53.9045, 27.5615] },
+    "bucharest": { name: "Bucharest", displayNames: { zh: "布加勒斯特", en: "Bucharest" }, timezone: 2, country: { zh: "罗马尼亚", en: "Romania" }, coordinates: [44.4268, 26.1025] },
+    "sofia": { name: "Sofia", displayNames: { zh: "索非亚", en: "Sofia" }, timezone: 2, country: { zh: "保加利亚", en: "Bulgaria" }, coordinates: [42.6977, 23.3219] },
+    "belgrade": { name: "Belgrade", displayNames: { zh: "贝尔格莱德", en: "Belgrade" }, timezone: 1, country: { zh: "塞尔维亚", en: "Serbia" }, coordinates: [44.7866, 20.4489] },
+    "zagreb": { name: "Zagreb", displayNames: { zh: "萨格勒布", en: "Zagreb" }, timezone: 1, country: { zh: "克罗地亚", en: "Croatia" }, coordinates: [45.815, 15.9819] },
+    "sarajevo": { name: "Sarajevo", displayNames: { zh: "萨拉热窝", en: "Sarajevo" }, timezone: 1, country: { zh: "波斯尼亚和黑塞哥维那", en: "Bosnia and Herzegovina" }, coordinates: [43.8563, 18.4131] },
+    "tirana": { name: "Tirana", displayNames: { zh: "地拉那", en: "Tirana" }, timezone: 1, country: { zh: "阿尔巴尼亚", en: "Albania" }, coordinates: [41.3275, 19.8187] },
+    "skopje": { name: "Skopje", displayNames: { zh: "斯科普里", en: "Skopje" }, timezone: 1, country: { zh: "北马其顿", en: "North Macedonia" }, coordinates: [41.9973, 21.428] },
+    "podgorica": { name: "Podgorica", displayNames: { zh: "波德戈里察", en: "Podgorica" }, timezone: 1, country: { zh: "黑山", en: "Montenegro" }, coordinates: [42.4304, 19.2594] },
+    "pristina": { name: "Pristina", displayNames: { zh: "普里什蒂纳", en: "Pristina" }, timezone: 1, country: { zh: "科索沃", en: "Kosovo" }, coordinates: [42.6629, 21.1655] },
+
+    // 北美洲
+    "new york": { name: "New York", displayNames: { zh: "纽约", en: "New York" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [40.7128, -74.006] },
+    "los angeles": { name: "Los Angeles", displayNames: { zh: "洛杉矶", en: "Los Angeles" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [34.0522, -118.2437] },
+    "chicago": { name: "Chicago", displayNames: { zh: "芝加哥", en: "Chicago" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [41.8781, -87.6298] },
+    "houston": { name: "Houston", displayNames: { zh: "休斯顿", en: "Houston" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [29.7604, -95.3698] },
+    "phoenix": { name: "Phoenix", displayNames: { zh: "凤凰城", en: "Phoenix" }, timezone: -7, country: { zh: "美国", en: "USA" }, coordinates: [33.4484, -112.074] },
+    "philadelphia": { name: "Philadelphia", displayNames: { zh: "费城", en: "Philadelphia" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [39.9526, -75.1652] },
+    "san antonio": { name: "San Antonio", displayNames: { zh: "圣安东尼奥", en: "San Antonio" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [29.4241, -98.4936] },
+    "san diego": { name: "San Diego", displayNames: { zh: "圣地亚哥", en: "San Diego" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [32.7157, -117.1611] },
+    "dallas": { name: "Dallas", displayNames: { zh: "达拉斯", en: "Dallas" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [32.7767, -96.797] },
+    "san jose": { name: "San Jose", displayNames: { zh: "圣何塞", en: "San Jose" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [37.3382, -121.8863] },
+    "austin": { name: "Austin", displayNames: { zh: "奥斯汀", en: "Austin" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [30.2672, -97.7431] },
+    "jacksonville": { name: "Jacksonville", displayNames: { zh: "杰克逊维尔", en: "Jacksonville" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [30.3322, -81.6557] },
+    "fort worth": { name: "Fort Worth", displayNames: { zh: "沃斯堡", en: "Fort Worth" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [32.7555, -97.3308] },
+    "columbus": { name: "Columbus", displayNames: { zh: "哥伦布", en: "Columbus" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [39.9612, -82.9988] },
+    "san francisco": { name: "San Francisco", displayNames: { zh: "旧金山", en: "San Francisco" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [37.7749, -122.4194] },
+    "charlotte": { name: "Charlotte", displayNames: { zh: "夏洛特", en: "Charlotte" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [35.2271, -80.8431] },
+    "seattle": { name: "Seattle", displayNames: { zh: "西雅图", en: "Seattle" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [47.6062, -122.3321] },
+    "denver": { name: "Denver", displayNames: { zh: "丹佛", en: "Denver" }, timezone: -7, country: { zh: "美国", en: "USA" }, coordinates: [39.7392, -104.9903] },
+    "washington dc": { name: "Washington DC", displayNames: { zh: "华盛顿", en: "Washington DC" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [38.9072, -77.0369] },
+    "boston": { name: "Boston", displayNames: { zh: "波士顿", en: "Boston" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [42.3601, -71.0589] },
+    "detroit": { name: "Detroit", displayNames: { zh: "底特律", en: "Detroit" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [42.3314, -83.0458] },
+    "nashville": { name: "Nashville", displayNames: { zh: "纳什维尔", en: "Nashville" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [36.1627, -86.7816] },
+    "memphis": { name: "Memphis", displayNames: { zh: "孟菲斯", en: "Memphis" }, timezone: -6, country: { zh: "美国", en: "USA" }, coordinates: [35.1495, -90.049] },
+    "portland": { name: "Portland", displayNames: { zh: "波特兰", en: "Portland" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [45.5152, -122.6784] },
+    "las vegas": { name: "Las Vegas", displayNames: { zh: "拉斯维加斯", en: "Las Vegas" }, timezone: -8, country: { zh: "美国", en: "USA" }, coordinates: [36.1699, -115.1398] },
+    "atlanta": { name: "Atlanta", displayNames: { zh: "亚特兰大", en: "Atlanta" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [33.749, -84.388] },
+    "miami": { name: "Miami", displayNames: { zh: "迈阿密", en: "Miami" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [25.7617, -80.1918] },
+    "orlando": { name: "Orlando", displayNames: { zh: "奥兰多", en: "Orlando" }, timezone: -5, country: { zh: "美国", en: "USA" }, coordinates: [28.5383, -81.3792] },
+    "toronto": { name: "Toronto", displayNames: { zh: "多伦多", en: "Toronto" }, timezone: -5, country: { zh: "加拿大", en: "Canada" }, coordinates: [43.6532, -79.3832] },
+    "montreal": { name: "Montreal", displayNames: { zh: "蒙特利尔", en: "Montreal" }, timezone: -5, country: { zh: "加拿大", en: "Canada" }, coordinates: [45.5017, -73.5673] },
+    "vancouver": { name: "Vancouver", displayNames: { zh: "温哥华", en: "Vancouver" }, timezone: -8, country: { zh: "加拿大", en: "Canada" }, coordinates: [49.2827, -123.1207] },
+    "calgary": { name: "Calgary", displayNames: { zh: "卡尔加里", en: "Calgary" }, timezone: -7, country: { zh: "加拿大", en: "Canada" }, coordinates: [51.0447, -114.0719] },
+    "ottawa": { name: "Ottawa", displayNames: { zh: "渥太华", en: "Ottawa" }, timezone: -5, country: { zh: "加拿大", en: "Canada" }, coordinates: [45.4215, -75.6972] },
+    "edmonton": { name: "Edmonton", displayNames: { zh: "埃德蒙顿", en: "Edmonton" }, timezone: -7, country: { zh: "加拿大", en: "Canada" }, coordinates: [53.5461, -113.4938] },
+    "winnipeg": { name: "Winnipeg", displayNames: { zh: "温尼伯", en: "Winnipeg" }, timezone: -6, country: { zh: "加拿大", en: "Canada" }, coordinates: [49.8951, -97.1384] },
+    "quebec city": { name: "Quebec City", displayNames: { zh: "魁北克市", en: "Quebec City" }, timezone: -5, country: { zh: "加拿大", en: "Canada" }, coordinates: [46.8139, -71.208] },
+    "hamilton": { name: "Hamilton", displayNames: { zh: "汉密尔顿", en: "Hamilton" }, timezone: -5, country: { zh: "加拿大", en: "Canada" }, coordinates: [43.2557, -79.8711] },
+    "mexico city": { name: "Mexico City", displayNames: { zh: "墨西哥城", en: "Mexico City" }, timezone: -6, country: { zh: "墨西哥", en: "Mexico" }, coordinates: [19.4326, -99.1332] },
+    "guadalajara": { name: "Guadalajara", displayNames: { zh: "瓜达拉哈拉", en: "Guadalajara" }, timezone: -6, country: { zh: "墨西哥", en: "Mexico" }, coordinates: [20.6597, -103.3496] },
+    "monterrey": { name: "Monterrey", displayNames: { zh: "蒙特雷", en: "Monterrey" }, timezone: -6, country: { zh: "墨西哥", en: "Mexico" }, coordinates: [25.6866, -100.3161] },
+    "puebla": { name: "Puebla", displayNames: { zh: "普埃布拉", en: "Puebla" }, timezone: -6, country: { zh: "墨西哥", en: "Mexico" }, coordinates: [19.0414, -98.2063] },
+    "havana": { name: "Havana", displayNames: { zh: "哈瓦那", en: "Havana" }, timezone: -5, country: { zh: "古巴", en: "Cuba" }, coordinates: [23.1136, -82.3666] },
+
+    // 南美洲
+    "sao paulo": { name: "Sao Paulo", displayNames: { zh: "圣保罗", en: "Sao Paulo" }, timezone: -3, country: { zh: "巴西", en: "Brazil" }, coordinates: [-23.5505, -46.6333] },
+    "rio de janeiro": { name: "Rio de Janeiro", displayNames: { zh: "里约热内卢", en: "Rio de Janeiro" }, timezone: -3, country: { zh: "巴西", en: "Brazil" }, coordinates: [-22.9068, -43.1729] },
+    "brasilia": { name: "Brasilia", displayNames: { zh: "巴西利亚", en: "Brasilia" }, timezone: -3, country: { zh: "巴西", en: "Brazil" }, coordinates: [-15.7942, -47.8822] },
+    "salvador": { name: "Salvador", displayNames: { zh: "萨尔瓦多", en: "Salvador" }, timezone: -3, country: { zh: "巴西", en: "Brazil" }, coordinates: [-12.9714, -38.5014] },
+    "fortaleza": { name: "Fortaleza", displayNames: { zh: "福塔雷萨", en: "Fortaleza" }, timezone: -3, country: { zh: "巴西", en: "Brazil" }, coordinates: [-3.7319, -38.5267] },
+    "buenos aires": { name: "Buenos Aires", displayNames: { zh: "布宜诺斯艾利斯", en: "Buenos Aires" }, timezone: -3, country: { zh: "阿根廷", en: "Argentina" }, coordinates: [-34.6037, -58.3816] },
+    "cordoba": { name: "Cordoba", displayNames: { zh: "科尔多瓦", en: "Cordoba" }, timezone: -3, country: { zh: "阿根廷", en: "Argentina" }, coordinates: [-31.4201, -64.1888] },
+    "rosario": { name: "Rosario", displayNames: { zh: "罗萨里奥", en: "Rosario" }, timezone: -3, country: { zh: "阿根廷", en: "Argentina" }, coordinates: [-32.9468, -60.6393] },
+    "santiago": { name: "Santiago", displayNames: { zh: "圣地亚哥", en: "Santiago" }, timezone: -4, country: { zh: "智利", en: "Chile" }, coordinates: [-33.4489, -70.6693] },
+    "lima": { name: "Lima", displayNames: { zh: "利马", en: "Lima" }, timezone: -5, country: { zh: "秘鲁", en: "Peru" }, coordinates: [-12.0464, -77.0428] },
+    "bogota": { name: "Bogota", displayNames: { zh: "波哥大", en: "Bogota" }, timezone: -5, country: { zh: "哥伦比亚", en: "Colombia" }, coordinates: [4.711, -74.0721] },
+    "medellin": { name: "Medellin", displayNames: { zh: "麦德林", en: "Medellin" }, timezone: -5, country: { zh: "哥伦比亚", en: "Colombia" }, coordinates: [6.2442, -75.5812] },
+    "caracas": { name: "Caracas", displayNames: { zh: "加拉加斯", en: "Caracas" }, timezone: -4, country: { zh: "委内瑞拉", en: "Venezuela" }, coordinates: [10.4806, -66.9036] },
+    "quito": { name: "Quito", displayNames: { zh: "基多", en: "Quito" }, timezone: -5, country: { zh: "厄瓜多尔", en: "Ecuador" }, coordinates: [-0.1807, -78.4678] },
+    "guayaquil": { name: "Guayaquil", displayNames: { zh: "瓜亚基尔", en: "Guayaquil" }, timezone: -5, country: { zh: "厄瓜多尔", en: "Ecuador" }, coordinates: [-2.1704, -79.9224] },
+    "montevideo": { name: "Montevideo", displayNames: { zh: "蒙得维的亚", en: "Montevideo" }, timezone: -3, country: { zh: "乌拉圭", en: "Uruguay" }, coordinates: [-34.9011, -56.1645] },
+    "asuncion": { name: "Asuncion", displayNames: { zh: "亚松森", en: "Asuncion" }, timezone: -4, country: { zh: "巴拉圭", en: "Paraguay" }, coordinates: [-25.2637, -57.5759] },
+    "la paz": { name: "La Paz", displayNames: { zh: "拉巴斯", en: "La Paz" }, timezone: -4, country: { zh: "玻利维亚", en: "Bolivia" }, coordinates: [-16.5, -68.15] },
+    "santa cruz": { name: "Santa Cruz", displayNames: { zh: "圣克鲁斯", en: "Santa Cruz" }, timezone: -4, country: { zh: "玻利维亚", en: "Bolivia" }, coordinates: [-17.7833, -63.1821] },
+    "georgetown": { name: "Georgetown", displayNames: { zh: "乔治敦", en: "Georgetown" }, timezone: -4, country: { zh: "圭亚那", en: "Guyana" }, coordinates: [6.8013, -58.1551] },
+    "paramaribo": { name: "Paramaribo", displayNames: { zh: "帕拉马里博", en: "Paramaribo" }, timezone: -3, country: { zh: "苏里南", en: "Suriname" }, coordinates: [5.852, -55.2038] },
+    "cayenne": { name: "Cayenne", displayNames: { zh: "卡宴", en: "Cayenne" }, timezone: -3, country: { zh: "法属圭亚那", en: "French Guiana" }, coordinates: [4.9224, -52.3135] },
+
+    // 非洲
+    "cairo": { name: "Cairo", displayNames: { zh: "开罗", en: "Cairo" }, timezone: 2, country: { zh: "埃及", en: "Egypt" }, coordinates: [30.0444, 31.2357] },
+    "alexandria": { name: "Alexandria", displayNames: { zh: "亚历山大", en: "Alexandria" }, timezone: 2, country: { zh: "埃及", en: "Egypt" }, coordinates: [31.2001, 29.9187] },
+    "johannesburg": { name: "Johannesburg", displayNames: { zh: "约翰内斯堡", en: "Johannesburg" }, timezone: 2, country: { zh: "南非", en: "South Africa" }, coordinates: [-26.2041, 28.0473] },
+    "cape town": { name: "Cape Town", displayNames: { zh: "开普敦", en: "Cape Town" }, timezone: 2, country: { zh: "南非", en: "South Africa" }, coordinates: [-33.9249, 18.4241] },
+    "durban": { name: "Durban", displayNames: { zh: "德班", en: "Durban" }, timezone: 2, country: { zh: "南非", en: "South Africa" }, coordinates: [-29.8587, 31.0218] },
+    "pretoria": { name: "Pretoria", displayNames: { zh: "比勒陀利亚", en: "Pretoria" }, timezone: 2, country: { zh: "南非", en: "South Africa" }, coordinates: [-25.7479, 28.2293] },
+    "nairobi": { name: "Nairobi", displayNames: { zh: "内罗毕", en: "Nairobi" }, timezone: 3, country: { zh: "肯尼亚", en: "Kenya" }, coordinates: [-1.2864, 36.8172] },
+    "accra": { name: "Accra", displayNames: { zh: "阿克拉", en: "Accra" }, timezone: 0, country: { zh: "加纳", en: "Ghana" }, coordinates: [5.6037, -0.187] },
+    "lagos": { name: "Lagos", displayNames: { zh: "拉各斯", en: "Lagos" }, timezone: 1, country: { zh: "尼日利亚", en: "Nigeria" }, coordinates: [6.5244, 3.3792] },
+    "abuja": { name: "Abuja", displayNames: { zh: "阿布贾", en: "Abuja" }, timezone: 1, country: { zh: "尼日利亚", en: "Nigeria" }, coordinates: [9.0765, 7.3986] },
+    "kinshasa": { name: "Kinshasa", displayNames: { zh: "金沙萨", en: "Kinshasa" }, timezone: 1, country: { zh: "刚果民主共和国", en: "DR Congo" }, coordinates: [-4.4419, 15.2663] },
+    "luanda": { name: "Luanda", displayNames: { zh: "罗安达", en: "Luanda" }, timezone: 1, country: { zh: "安哥拉", en: "Angola" }, coordinates: [-8.839, 13.2894] },
+    "dar es salaam": { name: "Dar es Salaam", displayNames: { zh: "达累斯萨拉姆", en: "Dar es Salaam" }, timezone: 3, country: { zh: "坦桑尼亚", en: "Tanzania" }, coordinates: [-6.7924, 39.2083] },
+    "khartoum": { name: "Khartoum", displayNames: { zh: "喀土穆", en: "Khartoum" }, timezone: 2, country: { zh: "苏丹", en: "Sudan" }, coordinates: [15.5007, 32.5599] },
+    "addis ababa": { name: "Addis Ababa", displayNames: { zh: "亚的斯亚贝巴", en: "Addis Ababa" }, timezone: 3, country: { zh: "埃塞俄比亚", en: "Ethiopia" }, coordinates: [9.032, 38.7469] },
+    "casablanca": { name: "Casablanca", displayNames: { zh: "卡萨布兰卡", en: "Casablanca" }, timezone: 0, country: { zh: "摩洛哥", en: "Morocco" }, coordinates: [33.5731, -7.5898] },
+    "rabat": { name: "Rabat", displayNames: { zh: "拉巴特", en: "Rabat" }, timezone: 0, country: { zh: "摩洛哥", en: "Morocco" }, coordinates: [34.0209, -6.8416] },
+    "tunis": { name: "Tunis", displayNames: { zh: "突尼斯", en: "Tunis" }, timezone: 1, country: { zh: "突尼斯", en: "Tunisia" }, coordinates: [36.8065, 10.1815] },
+    "algiers": { name: "Algiers", displayNames: { zh: "阿尔及尔", en: "Algiers" }, timezone: 1, country: { zh: "阿尔及利亚", en: "Algeria" }, coordinates: [36.7538, 3.0588] },
+    "kampala": { name: "Kampala", displayNames: { zh: "坎帕拉", en: "Kampala" }, timezone: 3, country: { zh: "乌干达", en: "Uganda" }, coordinates: [0.3476, 32.5825] },
+    "dakar": { name: "Dakar", displayNames: { zh: "达喀尔", en: "Dakar" }, timezone: 0, country: { zh: "塞内加尔", en: "Senegal" }, coordinates: [14.7167, -17.4677] },
+    "bamako": { name: "Bamako", displayNames: { zh: "巴马科", en: "Bamako" }, timezone: 0, country: { zh: "马里", en: "Mali" }, coordinates: [12.6392, -8.0029] },
+    "conakry": { name: "Conakry", displayNames: { zh: "科纳克里", en: "Conakry" }, timezone: 0, country: { zh: "几内亚", en: "Guinea" }, coordinates: [9.6412, -13.5784] },
+    "freetown": { name: "Freetown", displayNames: { zh: "弗里敦", en: "Freetown" }, timezone: 0, country: { zh: "塞拉利昂", en: "Sierra Leone" }, coordinates: [8.484, -13.2299] },
+    "monrovia": { name: "Monrovia", displayNames: { zh: "蒙罗维亚", en: "Monrovia" }, timezone: 0, country: { zh: "利比里亚", en: "Liberia" }, coordinates: [6.3008, -10.7972] },
+    "lome": { name: "Lome", displayNames: { zh: "洛美", en: "Lome" }, timezone: 0, country: { zh: "多哥", en: "Togo" }, coordinates: [6.1304, 1.2158] },
+    "cotonou": { name: "Cotonou", displayNames: { zh: "科托努", en: "Cotonou" }, timezone: 1, country: { zh: "贝宁", en: "Benin" }, coordinates: [6.3703, 2.3912] },
+    "niamey": { name: "Niamey", displayNames: { zh: "尼亚美", en: "Niamey" }, timezone: 1, country: { zh: "尼日尔", en: "Niger" }, coordinates: [13.5127, 2.1126] },
+    "ouagadougou": { name: "Ouagadougou", displayNames: { zh: "瓦加杜古", en: "Ouagadougou" }, timezone: 0, country: { zh: "布基纳法索", en: "Burkina Faso" }, coordinates: [12.3714, -1.5197] },
+    "bangui": { name: "Bangui", displayNames: { zh: "班吉", en: "Bangui" }, timezone: 1, country: { zh: "中非共和国", en: "Central African Republic" }, coordinates: [4.3947, 18.5582] },
+    "brazzaville": { name: "Brazzaville", displayNames: { zh: "布拉柴维尔", en: "Brazzaville" }, timezone: 1, country: { zh: "刚果共和国", en: "Republic of the Congo" }, coordinates: [-4.2634, 15.2429] },
+    "libreville": { name: "Libreville", displayNames: { zh: "利伯维尔", en: "Libreville" }, timezone: 1, country: { zh: "加蓬", en: "Gabon" }, coordinates: [0.4162, 9.4673] },
+    "malabo": { name: "Malabo", displayNames: { zh: "马拉博", en: "Malabo" }, timezone: 1, country: { zh: "赤道几内亚", en: "Equatorial Guinea" }, coordinates: [3.75, 8.7833] },
+    "ndjamena": { name: "Ndjamena", displayNames: { zh: "恩贾梅纳", en: "Ndjamena" }, timezone: 1, country: { zh: "乍得", en: "Chad" }, coordinates: [12.1348, 15.0557] },
+    "victoria": { name: "Victoria", displayNames: { zh: "维多利亚", en: "Victoria" }, timezone: 4, country: { zh: "塞舌尔", en: "Seychelles" }, coordinates: [-4.62, 55.455] },
+    "port louis": { name: "Port Louis", displayNames: { zh: "路易港", en: "Port Louis" }, timezone: 4, country: { zh: "毛里求斯", en: "Mauritius" }, coordinates: [-20.1609, 57.5012] },
+    "antananarivo": { name: "Antananarivo", displayNames: { zh: "塔那那利佛", en: "Antananarivo" }, timezone: 3, country: { zh: "马达加斯加", en: "Madagascar" }, coordinates: [-18.8792, 47.5079] },
+    "maputo": { name: "Maputo", displayNames: { zh: "马普托", en: "Maputo" }, timezone: 2, country: { zh: "莫桑比克", en: "Mozambique" }, coordinates: [-25.9692, 32.5732] },
+    "harare": { name: "Harare", displayNames: { zh: "哈拉雷", en: "Harare" }, timezone: 2, country: { zh: "津巴布韦", en: "Zimbabwe" }, coordinates: [-17.8252, 31.0335] },
+    "lusaka": { name: "Lusaka", displayNames: { zh: "卢萨卡", en: "Lusaka" }, timezone: 2, country: { zh: "赞比亚", en: "Zambia" }, coordinates: [-15.3875, 28.3228] },
+    "gaborone": { name: "Gaborone", displayNames: { zh: "哈博罗内", en: "Gaborone" }, timezone: 2, country: { zh: "博茨瓦纳", en: "Botswana" }, coordinates: [-24.6282, 25.9231] },
+    "windhoek": { name: "Windhoek", displayNames: { zh: "温得和克", en: "Windhoek" }, timezone: 1, country: { zh: "纳米比亚", en: "Namibia" }, coordinates: [-22.5609, 17.0658] },
+    "mbabane": { name: "Mbabane", displayNames: { zh: "姆巴巴内", en: "Mbabane" }, timezone: 2, country: { zh: "斯威士兰", en: "Swaziland" }, coordinates: [-26.3054, 31.1367] },
+    "maseru": { name: "Maseru", displayNames: { zh: "马塞卢", en: "Maseru" }, timezone: 2, country: { zh: "莱索托", en: "Lesotho" }, coordinates: [-29.3101, 27.4784] },
+
+    // 大洋洲
+    "sydney": { name: "Sydney", displayNames: { zh: "悉尼", en: "Sydney" }, timezone: 10, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-33.8688, 151.2093] },
+    "melbourne": { name: "Melbourne", displayNames: { zh: "墨尔本", en: "Melbourne" }, timezone: 10, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-37.8136, 144.9631] },
+    "brisbane": { name: "Brisbane", displayNames: { zh: "布里斯班", en: "Brisbane" }, timezone: 10, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-27.4698, 153.0251] },
+    "perth": { name: "Perth", displayNames: { zh: "珀斯", en: "Perth" }, timezone: 8, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-31.9505, 115.8605] },
+    "adelaide": { name: "Adelaide", displayNames: { zh: "阿德莱德", en: "Adelaide" }, timezone: 9.5, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-34.9285, 138.6007] },
+    "canberra": { name: "Canberra", displayNames: { zh: "堪培拉", en: "Canberra" }, timezone: 10, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-35.2809, 149.13] },
+    "hobart": { name: "Hobart", displayNames: { zh: "霍巴特", en: "Hobart" }, timezone: 10, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-42.8821, 147.3272] },
+    "darwin": { name: "Darwin", displayNames: { zh: "达尔文", en: "Darwin" }, timezone: 9.5, country: { zh: "澳大利亚", en: "Australia" }, coordinates: [-12.4634, 130.8456] },
+    "auckland": { name: "Auckland", displayNames: { zh: "奥克兰", en: "Auckland" }, timezone: 12, country: { zh: "新西兰", en: "New Zealand" }, coordinates: [-36.8485, 174.7633] },
+    "wellington": { name: "Wellington", displayNames: { zh: "惠灵顿", en: "Wellington" }, timezone: 12, country: { zh: "新西兰", en: "New Zealand" }, coordinates: [-41.2865, 174.7762] },
+    "christchurch": { name: "Christchurch", displayNames: { zh: "基督城", en: "Christchurch" }, timezone: 12, country: { zh: "新西兰", en: "New Zealand" }, coordinates: [-43.5321, 172.6362] },
+    "suva": { name: "Suva", displayNames: { zh: "苏瓦", en: "Suva" }, timezone: 12, country: { zh: "斐济", en: "Fiji" }, coordinates: [-18.1248, 178.4501] },
+    "port moresby": { name: "Port Moresby", displayNames: { zh: "莫尔兹比港", en: "Port Moresby" }, timezone: 10, country: { zh: "巴布亚新几内亚", en: "Papua New Guinea" }, coordinates: [-9.4438, 147.1803] },
+    "honolulu": { name: "Honolulu", displayNames: { zh: "檀香山", en: "Honolulu" }, timezone: -10, country: { zh: "美国", en: "USA" }, coordinates: [21.3069, -157.8583] }
+};
+
+    // ==================== 状态变量 ====================
+    let cities = [];
+    let timeFormat24 = true;
+    let tempUnitC = true;
+    let currentLanguage = 'zh';
+    let currentViewMode = 'list';
+    let worldMap = null;
+    let markersVisible = true;
+    let cityMarkers = [];
+    let cityWeatherData = new Map();
+
+    // ==================== 辅助函数 ====================
+    function padZero(num) {
+        return num < 10 ? `0${num}` : num;
+    }
+
+    function clearMapMarkers() {
+        cityMarkers.forEach(marker => {
+            if (worldMap) {
+                worldMap.removeLayer(marker);
+            }
+        });
+        cityMarkers = [];
+    }
+
+    function createMapMarkers() {
+        if (!worldMap) {
+            console.log('地图未初始化');
+            return;
+        }
+
+        // 清除现有标记
+        clearMapMarkers();
+
+        if (!markersVisible || cities.length === 0) {
+            console.log('标记被隐藏或无城市数据');
+            return;
+        }
+
+        console.log(`正在创建 ${cities.length} 个城市的标记`);
+
+        // 为每个城市添加标记
+        cities.forEach((city, index) => {
+            let coords = city.coordinates;
+
+            if (!coords) {
+                console.warn(`城市 ${city.name} 无坐标数据`);
+                return;
+            }
+
+            // 创建自定义图标
+            const customIcon = L.divIcon({
+                html: `<div style="background-color:#2563eb; color:white; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold; border:2px solid white; box-shadow:0 0 5px rgba(0,0,0,0.5);">${index + 1}</div>`,
+                className: 'custom-div-icon',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            // 创建标记
+            const marker = L.marker(coords, { icon: customIcon });
+
+            // 获取城市天气数据
+            const weatherData = cityWeatherData.get(city.name);
+
+            // 创建弹出窗口内容
+            const updatePopupContent = () => {
+                const time = getCityLocalTime(city);
+                const name = city.displayNames?.[currentLanguage] || city.name;
+                const country = city.country?.[currentLanguage] || '';
+
+                let weatherHTML = '';
+                if (weatherData) {
+                    const tempUnit = tempUnitC ? '°C' : '°F';
+                    weatherHTML = `
+                        <div style="margin:10px 0; padding:10px; background:#f8fafc; border-radius:8px;">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <img src="${OPENWEATHER_ICON_URL}${weatherData.icon}.png" alt="${weatherData.condition}" style="width:40px;height:40px;">
+                                <div>
+                                    <div style="font-weight:600; color:#2563eb;">${weatherData.condition}</div>
+                                    <div style="font-size:1.5rem; font-weight:bold; color:#2563eb;">${weatherData.temperature}${tempUnit}</div>
+                                </div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; margin-top:5px; font-size:0.8rem; color:#64748b;">
+                                <span>湿度: ${weatherData.humidity}%</span>
+                                <span>风速: ${weatherData.windSpeed} m/s</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div style="min-width: 220px; font-family: 'Inter', sans-serif; padding: 10px;">
+                        <h4 style="margin:0 0 5px 0; color:#2563eb;">${name}</h4>
+                        <p style="margin:0 0 10px 0; color:#666; font-size:0.9rem;">
+                            ${country} • UTC${city.timezone >= 0 ? '+' : ''}${city.timezone}
+                        </p>
+                        <div style="font-size:1.5rem; font-weight:bold; color:#2563eb; margin:10px 0; text-align:center;">${time}</div>
+                        ${weatherHTML}
+                        <div style="display:flex; justify-content:center;">
+                            <button onclick="focusOnCity(${index})" style="padding:5px 10px; background:#2563eb; color:white; border:none; border-radius:4px; cursor:pointer; font-size:0.8rem;">
+                                ${currentLanguage === 'zh' ? '聚焦城市' : 'Focus City'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            };
+
+            // 绑定弹出窗口
+            marker.bindPopup(updatePopupContent());
+
+            // 添加到地图
+            marker.addTo(worldMap);
+
+            // 存储标记引用
+            cityMarkers.push({
+                marker: marker,
+                cityIndex: index,
+                updatePopup: function() {
+                    const popupContent = updatePopupContent();
+                    this.marker.setPopupContent(popupContent);
+                }
+            });
+        });
+
+        // 如果有城市，调整地图视图
+        if (cities.length > 0 && cityMarkers.length > 0) {
+            const bounds = L.latLngBounds(cityMarkers.map(item => item.marker.getLatLng()));
+            worldMap.fitBounds(bounds, {
+                padding: [50, 50],
+                maxZoom: 10,
+                animate: true
+            });
+        }
+
+        console.log('地图标记创建完成');
+    }
+
+    function updateMapMarkersWeather() {
+        if (!worldMap || !markersVisible) return;
+
+        // 更新标记的弹出窗口内容
+        cityMarkers.forEach(item => {
+            const city = cities[item.cityIndex];
+            if (city) {
+                item.updatePopup();
+            }
+        });
+    }
+
+    function toggleMapMarkers() {
+        markersVisible = !markersVisible;
+        if (worldMap) {
+            if (markersVisible) {
+                createMapMarkers();
+            } else {
+                clearMapMarkers();
+            }
+        }
+
+        const btn = document.getElementById('toggleMarkersBtn');
+        if (btn) {
+            const t = translations[currentLanguage];
+            btn.innerHTML = markersVisible ?
+                `<i class="fas fa-map-marker-alt"></i> <span>${currentLanguage === 'zh' ? '隐藏标记' : 'Hide Markers'}</span>` :
+                `<i class="fas fa-map-marker-alt"></i> <span>${t.toggleMarkersText}</span>`;
+        }
+    }
+
+    // 添加聚焦城市函数
+    function focusOnCity(index) {
+        if (!worldMap || !cityMarkers[index]) return;
+
+        const marker = cityMarkers[index].marker;
+        worldMap.setView(marker.getLatLng(), 8, {
+            animate: true,
+            duration: 1
+        });
+        marker.openPopup();
+    }
+
+    // ==================== 地图功能 ====================
+    function initMap() {
+        console.log('正在初始化地图...');
+
+        const mapContainer = document.getElementById('worldMap');
+        if (!mapContainer) {
+            console.error('地图容器未找到');
+            return;
+        }
+
+        // 显示加载提示
+        mapContainer.innerHTML = `
+            <div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#e6f2ff; color:#666; border-radius:12px;">
+                <div class="spinner" style="border: 5px solid #f3f3f3; border-top: 5px solid #3498db; border-radius: 50%; width: 50px; height: 50px; animation: spin 2s linear infinite; margin-bottom:20px;"></div>
+                <p>地图加载中，请稍候...</p>
+                <p style="font-size:0.9rem; margin-top:10px;">如果长时间无法加载，请尝试切换地图源</p>
+            </div>
+        `;
+
+        // 如果地图已存在，清理后重新创建
+        if (worldMap) {
+            console.log('地图已存在，清理并重新创建');
+            worldMap.remove();
+            worldMap = null;
+            cityMarkers = [];
+        }
+
+        // 延迟一点时间，确保加载提示显示出来
+        setTimeout(() => {
+            try {
+                // 确保地图容器可见并设置正确的样式
+                mapContainer.style.height = '600px';
+                mapContainer.style.width = '100%';
+                mapContainer.style.display = 'block';
+
+                // 创建地图实例
+                worldMap = L.map('worldMap', {
+                    center: [30, 110],
+                    zoom: 3,
+                    zoomControl: true,
+                    attributionControl: true,
+                    preferCanvas: true,
+                    renderer: L.canvas(),
+                    fadeAnimation: true,
+                    markerZoomAnimation: true
+                });
+
+                console.log('地图实例创建成功');
+
+                // 使用国内可访问的地图源
+                const tileLayers = [
+                    {
+                        name: '高德地图',
+                        url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                        options: {
+                            subdomains: ['1', '2', '3', '4'],
+                            attribution: '© 高德地图',
+                            maxZoom: 18
+                        }
+                    },
+                    {
+                        name: '腾讯地图',
+                        url: 'https://rt{s}.map.gtimg.com/realtimerender?z={z}&x={x}&y={y}&type=vector&style=0',
+                        options: {
+                            subdomains: ['0', '1', '2'],
+                            attribution: '© 腾讯地图',
+                            maxZoom: 18
+                        }
+                    }
+                ];
+
+                // 尝试加载高德地图
+                try {
+                    const gaodeLayer = L.tileLayer(tileLayers[0].url, tileLayers[0].options);
+                    gaodeLayer.addTo(worldMap);
+                    console.log('高德地图图层已添加');
+
+                    // 添加图层控制
+                    const baseMaps = {
+                        '高德地图': gaodeLayer
+                    };
+
+                    // 尝试添加腾讯地图作为备选
+                    try {
+                        const tencentLayer = L.tileLayer(tileLayers[1].url, tileLayers[1].options);
+                        baseMaps['腾讯地图'] = tencentLayer;
+                    } catch (e) {
+                        console.log('腾讯地图加载失败，使用高德地图作为唯一图层');
+                    }
+
+                    L.control.layers(baseMaps, null, {
+                        collapsed: true,
+                        position: 'topright'
+                    }).addTo(worldMap);
+
+                } catch (e) {
+                    console.error('高德地图加载失败，尝试腾讯地图:', e);
+
+                    // 如果高德地图失败，尝试腾讯地图
+                    try {
+                        const tencentLayer = L.tileLayer(tileLayers[1].url, tileLayers[1].options);
+                        tencentLayer.addTo(worldMap);
+                        console.log('腾讯地图图层已添加');
+                    } catch (e2) {
+                        console.error('腾讯地图也加载失败，使用简单背景:', e2);
+                        // 如果都失败，使用简单背景
+                        const simpleBackground = {
+                            onAdd: function(map) {
+                                this._map = map;
+                                this._container = L.DomUtil.create('div', 'leaflet-layer');
+                                this._container.style.backgroundColor = '#e6f2ff';
+                                this._container.style.width = '100%';
+                                this._container.style.height = '100%';
+                                map.getPanes().overlayPane.appendChild(this._container);
+                            },
+                            onRemove: function(map) {
+                                map.getPanes().overlayPane.removeChild(this._container);
+                            }
+                        };
+
+                        const simpleLayer = L.Layer.extend(simpleBackground);
+                        const simpleInstance = new simpleLayer();
+                        simpleInstance.addTo(worldMap);
+                    }
+                }
+
+                // 添加比例尺
+                L.control.scale({ imperial: false, metric: true }).addTo(worldMap);
+
+                // 添加缩放控件
+                L.control.zoom({
+                    position: 'topright'
+                }).addTo(worldMap);
+
+                console.log('地图控件添加完成');
+
+                // 创建标记
+                createMapMarkers();
+
+                // 地图渲染完成事件
+                worldMap.whenReady(function() {
+                    console.log('地图准备就绪');
+                    // 确保地图正确显示
+                    setTimeout(function() {
+                        if (worldMap) {
+                            worldMap.invalidateSize(true);
+                            console.log('地图尺寸已调整');
+
+                            // 如果有城市数据，调整视图
+                            if (cities.length > 0) {
+                                const bounds = L.latLngBounds(cities.map(city => city.coordinates).filter(coord => coord));
+                                if (bounds.isValid()) {
+                                    worldMap.fitBounds(bounds, {
+                                        padding: [50, 50],
+                                        maxZoom: 10,
+                                        animate: true
+                                    });
+                                }
+                            }
+                        }
+                    }, 100);
+                });
+
+            } catch (error) {
+                console.error('地图初始化失败:', error);
+                mapContainer.innerHTML = `
+                    <div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#e6f2ff; color:#666; border-radius:12px; padding:20px;">
+                        <i class="fas fa-exclamation-triangle" style="font-size:3rem; margin-bottom:15px; color:#ef4444;"></i>
+                        <p style="font-size:1.2rem; font-weight:bold; margin-bottom:10px;">地图加载失败</p>
+                        <p style="font-size:0.9rem; margin-bottom:15px; text-align:center;">${error.message}</p>
+                        <p style="font-size:0.8rem; margin-bottom:20px; text-align:center;">请尝试：</p>
+                        <ol style="text-align:left; font-size:0.8rem; line-height:1.6; margin-bottom:20px;">
+                            <li>检查网络连接</li>
+                            <li>刷新页面重试</li>
+                            <li>确保已连接到互联网</li>
+                        </ol>
+                        <button onclick="initMap()" style="padding:10px 20px; background:#2563eb; color:white; border:none; border-radius:8px; cursor:pointer; font-size:0.9rem;">
+                            <i class="fas fa-sync-alt"></i> 重新加载地图
+                        </button>
+                    </div>
+                `;
+            }
+        }, 100);
+    }
+
+    // ==================== 视图切换 ====================
+    function switchViewMode(mode) {
+        currentViewMode = mode;
+
+        const listContainer = document.getElementById('listModeContainer');
+        const mapContainer = document.getElementById('mapModeContainer');
+
+        if (mode === 'list') {
+            listContainer.style.display = 'block';
+            mapContainer.style.display = 'none';
+        } else {
+            listContainer.style.display = 'none';
+            mapContainer.style.display = 'block';
+
+            // 重要：延迟确保地图容器完全可见后初始化
+            setTimeout(() => {
+                // 如果地图未初始化或初始化失败，重新初始化
+                if (!worldMap) {
+                    console.log('地图未初始化，正在初始化...');
+                    initMap();
+                } else {
+                    console.log('地图已存在，重新调整大小...');
+                    // 等待DOM更新完成
+                    setTimeout(() => {
+                        worldMap.invalidateSize(true);
+                        console.log('地图尺寸调整完成');
+                    }, 50);
+                }
+            }, 50);
+        }
+
+        // 更新按钮状态
+        document.querySelectorAll('.view-mode-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+
+        saveSettings();
+    }
+
+    // ==================== 城市管理 ====================
+    function renderCities() {
+        const container = document.getElementById('citiesContainer');
+        if (!container) return;
+
+        if (cities.length === 0) {
+            container.innerHTML = `
+                <div style="grid-column:1/-1; text-align:center; padding:60px 20px; color:#64748b;">
+                    <i class="fas fa-city" style="font-size:3rem; margin-bottom:20px; color:#cbd5e1;"></i>
+                    <p>还没有添加任何城市。请在上方输入城市名称并添加。</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = cities.map((city, index) => {
+            const displayName = city.displayNames?.[currentLanguage] || city.name;
+            const country = city.country?.[currentLanguage] || '';
+            const weatherData = cityWeatherData.get(city.name);
+
+            return `
+                <div class="city-card">
+                    <div class="city-header">
+                        <div>
+                            <div class="city-name">${displayName}</div>
+                            <div class="timezone">${country} • UTC${city.timezone >= 0 ? '+' : ''}${city.timezone}</div>
+                        </div>
+                        <div class="city-controls">
+                            <button class="city-btn move-up" data-index="${index}" title="${currentLanguage === 'zh' ? '上移' : 'Move Up'}">
+                                <i class="fas fa-arrow-up"></i>
+                            </button>
+                            <button class="city-btn move-down" data-index="${index}" title="${currentLanguage === 'zh' ? '下移' : 'Move Down'}">
+                                <i class="fas fa-arrow-down"></i>
+                            </button>
+                            <button class="city-btn delete-city" data-index="${index}" title="${currentLanguage === 'zh' ? '删除' : 'Delete'}">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="digital-clock" id="city-time-${index}">00:00:00</div>
+                    <div class="weather-info">
+                        <div class="weather-icon" id="weather-icon-${index}">
+                            ${weatherData ? `<img src="${OPENWEATHER_ICON_URL}${weatherData.icon}.png" alt="${weatherData.condition}" style="width:60px;height:60px;">` : '<i class="fas fa-cloud"></i>'}
+                        </div>
+                        <div class="weather-details">
+                            <div class="weather-condition" id="weather-condition-${index}">${weatherData ? weatherData.condition : (currentLanguage === 'zh' ? '加载中...' : 'Loading...')}</div>
+                            <div class="temperature" id="temperature-${index}">${weatherData ? `${weatherData.temperature}°${tempUnitC ? 'C' : 'F'}` : '--°'}</div>
+                            <div class="weather-extras">
+                                <span>${currentLanguage === 'zh' ? '湿度' : 'Humidity'}: <span id="humidity-${index}">${weatherData ? `${weatherData.humidity}%` : '--%'}</span></span>
+                                <span>${currentLanguage === 'zh' ? '风速' : 'Wind Speed'}: <span id="wind-${index}">${weatherData ? `${weatherData.windSpeed} m/s` : '-- m/s'}</span></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // 绑定事件
+        bindCityEvents();
+    }
+
+    function bindCityEvents() {
+        // 删除城市按钮
+        document.querySelectorAll('.delete-city').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const index = parseInt(this.getAttribute('data-index'));
+                if (confirm(currentLanguage === 'zh' ? '确定要删除这个城市吗？' : 'Are you sure you want to delete this city?')) {
+                    removeCity(index);
+                }
+            });
+        });
+
+        // 上移按钮
+        document.querySelectorAll('.move-up').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const index = parseInt(this.getAttribute('data-index'));
+                moveCityUp(index);
+            });
+        });
+
+        // 下移按钮
+        document.querySelectorAll('.move-down').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const index = parseInt(this.getAttribute('data-index'));
+                moveCityDown(index);
+            });
+        });
+    }
+
+    function moveCityUp(index) {
+        if (index <= 0) return;
+
+        // 交换位置
+        [cities[index], cities[index - 1]] = [cities[index - 1], cities[index]];
+
+        saveSettings();
+        renderCities();
+
+        // 更新地图标记
+        if (worldMap) {
+            createMapMarkers();
+        }
+    }
+
+    function moveCityDown(index) {
+        if (index >= cities.length - 1) return;
+
+        // 交换位置
+        [cities[index], cities[index + 1]] = [cities[index + 1], cities[index]];
+
+        saveSettings();
+        renderCities();
+
+        // 更新地图标记
+        if (worldMap) {
+            createMapMarkers();
+        }
+    }
+
+    function addCity() {
+        const input = document.getElementById('cityInput');
+        const cityName = input.value.trim();
+
+        if (!cityName) {
+            alert(currentLanguage === 'zh' ? '请输入城市名' : 'Please enter a city name');
+            return;
+        }
+
+        const cityKey = cityName.toLowerCase();
+        const cityData = WORLD_CITIES_DATABASE[cityKey];
+
+        if (!cityData) {
+            alert(currentLanguage === 'zh' ? '城市不在数据库中，请输入有效的英文城市名' : 'City not in database, please enter a valid English city name');
+            return;
+        }
+
+        if (cities.some(c => c.name.toLowerCase() === cityKey)) {
+            alert(currentLanguage === 'zh' ? '该城市已存在' : 'This city already exists');
+            return;
+        }
+
+        cities.push(cityData);
+        input.value = '';
+
+        saveSettings();
+        renderCities();
+
+        // 更新地图
+        if (worldMap) {
+            createMapMarkers();
+        }
+
+        // 获取天气数据
+        fetchWeatherForCity(cityData, cities.length - 1);
+    }
+
+    function removeCity(index) {
+        const city = cities[index];
+        cities.splice(index, 1);
+
+        // 从天气数据中移除
+        if (city) {
+            cityWeatherData.delete(city.name);
+        }
+
+        saveSettings();
+        renderCities();
+
+        if (worldMap) {
+            createMapMarkers();
+        }
+    }
+
+    // ==================== 时间功能 ====================
+    function getCityLocalTime(city) {
+        const now = new Date();
+        const utcTime = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const cityTime = new Date(utcTime + (city.timezone * 3600000));
+
+        let hours = cityTime.getHours();
+        let minutes = cityTime.getMinutes();
+        let seconds = cityTime.getSeconds();
+
+        if (timeFormat24) {
+            return `${padZero(hours)}:${padZero(minutes)}:${padZero(seconds)}`;
+        } else {
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            return `${padZero(hours)}:${padZero(minutes)}:${padZero(seconds)} ${ampm}`;
+        }
+    }
+
+    function startClocks() {
+        updateAllTimes();
+        // 每秒更新一次时间
+        setInterval(updateAllTimes, 1000);
+    }
+
+    function updateAllTimes() {
+        cities.forEach((city, index) => {
+            const timeElement = document.getElementById(`city-time-${index}`);
+            if (timeElement) {
+                timeElement.textContent = getCityLocalTime(city);
+            }
+        });
+
+        // 更新时间显示
+        const now = new Date();
+        const timeStr = `${padZero(now.getHours())}:${padZero(now.getMinutes())}:${padZero(now.getSeconds())}`;
+        const timeEl = document.getElementById('lastUpdateTime');
+        if (timeEl) {
+            timeEl.textContent = timeStr;
+        }
+    }
+
+    // ==================== 天气功能 ====================
+    async function fetchWeatherForCity(city, index) {
+        try {
+            const units = tempUnitC ? 'metric' : 'imperial';
+            const lang = currentLanguage === 'zh' ? 'zh_cn' : 'en';
+            const url = `${OPENWEATHER_BASE_URL}?q=${encodeURIComponent(city.name)}&appid=${OPENWEATHER_API_KEY}&units=${units}&lang=${lang}`;
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            const weatherData = {
+                condition: data.weather[0].description,
+                temperature: Math.round(data.main.temp),
+                humidity: data.main.humidity,
+                windSpeed: data.wind.speed,
+                icon: data.weather[0].icon
+            };
+
+            // 存储天气数据
+            cityWeatherData.set(city.name, weatherData);
+
+            updateWeatherDisplay(index, weatherData);
+
+            // 更新地图标记
+            if (worldMap) {
+                updateMapMarkersWeather();
+            }
+
+        } catch (error) {
+            console.error(`获取 ${city.name} 天气失败:`, error);
+            updateWeatherDisplay(index, {
+                condition: currentLanguage === 'zh' ? '天气数据暂不可用' : 'Weather data unavailable',
+                temperature: '--',
+                humidity: '--',
+                windSpeed: '--',
+                icon: '01d'
+            });
+        }
+    }
+
+    async function updateWeatherForAllCities() {
+        for (let i = 0; i < cities.length; i++) {
+            await fetchWeatherForCity(cities[i], i);
+            await new Promise(resolve => setTimeout(resolve, 300)); // 避免API限制
+        }
+    }
+
+    function updateWeatherDisplay(index, weatherData) {
+        const iconElement = document.getElementById(`weather-icon-${index}`);
+        const conditionElement = document.getElementById(`weather-condition-${index}`);
+        const tempElement = document.getElementById(`temperature-${index}`);
+        const humidityElement = document.getElementById(`humidity-${index}`);
+        const windElement = document.getElementById(`wind-${index}`);
+
+        if (iconElement) {
+            iconElement.innerHTML = `<img src="${OPENWEATHER_ICON_URL}${weatherData.icon}.png" alt="${weatherData.condition}" style="width:60px;height:60px;">`;
+        }
+        if (conditionElement) {
+            conditionElement.textContent = weatherData.condition;
+        }
+        if (tempElement) {
+            tempElement.textContent = `${weatherData.temperature}°${tempUnitC ? 'C' : 'F'}`;
+        }
+        if (humidityElement) {
+            humidityElement.textContent = `${weatherData.humidity}%`;
+        }
+        if (windElement) {
+            windElement.textContent = `${weatherData.windSpeed} m/s`;
+        }
+    }
+
+    // ==================== 设置管理 ====================
+    function loadSettings() {
+        // 语言
+        const lang = localStorage.getItem('worldClockLanguage') || 'zh';
+        currentLanguage = lang;
+
+        // 时间格式
+        const timeFormat = localStorage.getItem('timeFormat24');
+        if (timeFormat !== null) {
+            timeFormat24 = timeFormat === 'true';
+            document.getElementById('timeFormatToggle').checked = timeFormat24;
+        }
+
+        // 温度单位
+        const tempUnit = localStorage.getItem('tempUnitC');
+        if (tempUnit !== null) {
+            tempUnitC = tempUnit === 'true';
+            document.getElementById('tempUnitToggle').checked = !tempUnitC;
+        }
+
+        // 视图模式
+        const viewMode = localStorage.getItem('viewMode');
+        if (viewMode) {
+            currentViewMode = viewMode;
+            switchViewMode(viewMode);
+        }
+
+        // 城市列表
+        const savedCities = localStorage.getItem('worldClockCities');
+        if (savedCities) {
+            try {
+                const parsed = JSON.parse(savedCities);
+                cities = parsed.filter(city => city && city.name);
+            } catch (e) {
+                console.error('解析城市列表失败:', e);
+                cities = [];
+            }
+        }
+
+        // 默认城市
+        if (cities.length === 0) {
+            cities = [
+                WORLD_CITIES_DATABASE['beijing'],
+                WORLD_CITIES_DATABASE['shanghai'],
+                WORLD_CITIES_DATABASE['london'],
+                WORLD_CITIES_DATABASE['new york'],
+                WORLD_CITIES_DATABASE['tokyo']
+            ];
+        }
+
+        updateUIText();
+    }
+
+    function saveSettings() {
+        localStorage.setItem('worldClockLanguage', currentLanguage);
+        localStorage.setItem('timeFormat24', timeFormat24);
+        localStorage.setItem('tempUnitC', tempUnitC);
+        localStorage.setItem('viewMode', currentViewMode);
+        localStorage.setItem('worldClockCities', JSON.stringify(cities));
+    }
+
+    // ==================== 多语言 ====================
+    const translations = {
+        zh: {
+            appTitle: "全球时钟与地图",
+            appSubtitle: "实时显示全球主要城市的本地时间、天气和地理位置",
+            apiInfoTitle: "使用说明",
+            apiInfoText: "• 使用英文城市名添加城市（如：Shanghai、London）",
+            apiInfoLimit: "• API限制：每小时60次调用，请勿频繁刷新",
+            apiInfoRefresh: "• 天气数据每15分钟自动刷新 | 地图可缩放拖拽查看",
+            timeFormatLabel: "24小时制",
+            timeFormatLabel2: "12小时制",
+            tempUnitLabel: "℃ 摄氏度",
+            tempUnitLabel2: "℉ 华氏度",
+            digitalModeText: "数字时钟",
+            refreshText: "刷新天气",
+            addCityText: "添加城市",
+            resetText: "重置城市",
+            updateTimeText: "数据更新时间:",
+            refreshInfoText: "时间每秒更新 | 天气每15分钟自动刷新 | 地图数据来自国内地图服务",
+            cityInputPlaceholder: "输入英文城市名 (如: Shanghai, London)",
+            listModeText: "列表视图",
+            mapModeText: "地图视图",
+            mapTitle: "世界时钟地图",
+            resetViewText: "重置视图",
+            toggleMarkersText: "显示标记",
+            reloadMapText: "重载地图"
+        },
+        en: {
+            appTitle: "World Clock & Map",
+            appSubtitle: "Real-time display of local time, weather and location for major cities worldwide",
+            apiInfoTitle: "Instructions",
+            apiInfoText: "• Use English city names to add cities (e.g., Shanghai, London)",
+            apiInfoLimit: "• API limit: 60 calls per hour, please don't refresh frequently",
+            apiInfoRefresh: "• Weather data refreshes automatically every 15 minutes | Map is zoomable and draggable",
+            timeFormatLabel: "24-hour",
+            timeFormatLabel2: "12-hour",
+            tempUnitLabel: "℃ Celsius",
+            tempUnitLabel2: "℉ Fahrenheit",
+            digitalModeText: "Digital Clock",
+            refreshText: "Refresh Weather",
+            addCityText: "Add City",
+            resetText: "Reset Cities",
+            updateTimeText: "Last update:",
+            refreshInfoText: "Time updates every second | Weather refreshes every 15 minutes | Map data from Chinese map service",
+            cityInputPlaceholder: "Enter English city name (e.g., Shanghai, London)",
+            listModeText: "List View",
+            mapModeText: "Map View",
+            mapTitle: "World Clock Map",
+            resetViewText: "Reset View",
+            toggleMarkersText: "Show Markers",
+            reloadMapText: "Reload Map"
+        }
+    };
+
+    function updateUIText() {
+        const t = translations[currentLanguage];
+
+        // 更新所有文本元素
+        const elements = {
+            'appTitle': t.appTitle,
+            'appSubtitle': t.appSubtitle,
+            'apiInfoTitle': t.apiInfoTitle,
+            'apiInfoText': t.apiInfoText,
+            'apiInfoLimit': t.apiInfoLimit,
+            'apiInfoRefresh': t.apiInfoRefresh,
+            'timeFormatLabel': t.timeFormatLabel,
+            'timeFormatLabel2': t.timeFormatLabel2,
+            'tempUnitLabel': t.tempUnitLabel,
+            'tempUnitLabel2': t.tempUnitLabel2,
+            'digitalModeText': t.digitalModeText,
+            'refreshText': t.refreshText,
+            'addCityText': t.addCityText,
+            'resetText': t.resetText,
+            'updateTimeText': t.updateTimeText,
+            'refreshInfoText': t.refreshInfoText,
+            'listModeText': t.listModeText,
+            'mapModeText': t.mapModeText,
+            'mapTitle': t.mapTitle,
+            'resetViewText': t.resetViewText,
+            'toggleMarkersText': t.toggleMarkersText,
+            'reloadMapText': t.reloadMapText
+        };
+
+        for (const [id, text] of Object.entries(elements)) {
+            const element = document.getElementById(id);
+            if (element) element.textContent = text;
+        }
+
+        const cityInput = document.getElementById('cityInput');
+        if (cityInput) {
+            cityInput.placeholder = t.cityInputPlaceholder;
+        }
+
+        // 更新语言按钮
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.lang === currentLanguage);
+        });
+    }
+
+    // ==================== 事件绑定 ====================
+    function bindEvents() {
+        // 语言切换
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const lang = this.getAttribute('data-lang');
+                if (lang !== currentLanguage) {
+                    currentLanguage = lang;
+                    saveSettings();
+                    updateUIText();
+                    renderCities();
+                    if (worldMap) {
+                        createMapMarkers();
+                    }
+                }
+            });
+        });
+
+        // 视图切换
+        document.querySelectorAll('.view-mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const mode = this.getAttribute('data-mode');
+                if (mode !== currentViewMode) {
+                    switchViewMode(mode);
+                }
+            });
+        });
+
+        // 时间格式切换
+        const timeFormatToggle = document.getElementById('timeFormatToggle');
+        if (timeFormatToggle) {
+            timeFormatToggle.addEventListener('change', function() {
+                timeFormat24 = this.checked;
+                saveSettings();
+                updateAllTimes();
+            });
+        }
+
+        // 温度单位切换
+        const tempUnitToggle = document.getElementById('tempUnitToggle');
+        if (tempUnitToggle) {
+            tempUnitToggle.addEventListener('change', function() {
+                tempUnitC = !this.checked;
+                saveSettings();
+                updateWeatherForAllCities();
+            });
+        }
+
+        // 添加城市
+        const addCityBtn = document.getElementById('addCityBtn');
+        if (addCityBtn) {
+            addCityBtn.addEventListener('click', addCity);
+        }
+
+        const cityInput = document.getElementById('cityInput');
+        if (cityInput) {
+            cityInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') addCity();
+            });
+        }
+
+        // 刷新天气
+        const refreshBtn = document.getElementById('refreshWeatherBtn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', function() {
+                updateWeatherForAllCities();
+            });
+        }
+
+        // 重置城市
+        const resetBtn = document.getElementById('resetCitiesBtn');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function() {
+                if (confirm(currentLanguage === 'zh' ? '确定要重置所有城市吗？这将删除所有自定义城市。' : 'Are you sure you want to reset all cities? This will delete all custom cities.')) {
+                    cities = [
+                        WORLD_CITIES_DATABASE['beijing'],
+                        WORLD_CITIES_DATABASE['shanghai'],
+                        WORLD_CITIES_DATABASE['london'],
+                        WORLD_CITIES_DATABASE['new york'],
+                        WORLD_CITIES_DATABASE['tokyo']
+                    ];
+                    cityWeatherData.clear();
+                    saveSettings();
+                    renderCities();
+                    if (worldMap) {
+                        createMapMarkers();
+                    }
+                    updateWeatherForAllCities();
+                }
+            });
+        }
+
+        // 地图控制
+        const resetMapBtn = document.getElementById('resetMapViewBtn');
+        if (resetMapBtn) {
+            resetMapBtn.addEventListener('click', function() {
+                if (worldMap) {
+                    worldMap.setView([30, 110], 3, { animate: true });
+                }
+            });
+        }
+
+        const toggleMarkersBtn = document.getElementById('toggleMarkersBtn');
+        if (toggleMarkersBtn) {
+            toggleMarkersBtn.addEventListener('click', toggleMapMarkers);
+        }
+
+        const reloadMapBtn = document.getElementById('reloadMapBtn');
+        if (reloadMapBtn) {
+            reloadMapBtn.addEventListener('click', function() {
+                if (worldMap) {
+                    worldMap.remove();
+                    worldMap = null;
+                    cityMarkers = [];
+                }
+                setTimeout(initMap, 100);
+            });
+        }
+
+        // 窗口大小变化时重新调整地图
+        window.addEventListener('resize', function() {
+            if (worldMap && currentViewMode === 'map') {
+                setTimeout(() => {
+                    worldMap.invalidateSize(true);
+                }, 100);
+            }
+        });
+    }
+
+    // ==================== 初始化 ====================
+    function init() {
+        console.log('正在初始化应用...');
+        loadSettings();
+        renderCities();
+        startClocks();
+        updateWeatherForAllCities();
+        bindEvents();
+
+        if (typeof L !== 'undefined') {
+            console.log('Leaflet库已加载');
+        } else {
+            console.error('Leaflet库未加载');
+            alert('地图库加载失败，请刷新页面重试');
+        }
+
+        // 如果当前是地图模式，直接初始化地图
+        if (currentViewMode === 'map') {
+            setTimeout(() => {
+                switchViewMode('map');
+            }, 100);
+        }
+
+        // 每15分钟自动刷新天气
+        setInterval(updateWeatherForAllCities, 15 * 60 * 1000);
+    }
+
+    // ==================== 启动应用 ====================
+    document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
